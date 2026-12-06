@@ -1,0 +1,30 @@
+{
+  "domain": "23txxt.com",
+  "url_pattern": "[/.]23txxt\\.com/bqg/\\d+/?(?:[?#]|$)",
+  "parser_type": "scriptable",
+  "selectors": {
+    "title": "meta[property='og:novel:book_name']@content",
+    "author": "meta[property='og:novel:author']@content",
+    "cover": "meta[property='og:image']@content",
+    "desc": ".desc.xs-hidden",
+    "status": "meta[property='og:novel:status']@content",
+    "genres": "meta[property='og:novel:category']@content",
+    "toc": {
+      "item": "div.section-box:last-of-type a"
+    },
+    "chapter": {
+      "content": "#content",
+      "remove": [
+        "script"
+      ]
+    }
+  },
+  "script": "({\n  // The book page has two .section-box lists: 最新章节 (newest 10) then 正文\n  // (the whole book). The last box is the full ToC.\n  async extractToC(ctx) {\n    const { utils } = ctx;\n    const P = (h) => new DOMParser().parseFromString(h || '', 'text/html');\n    const pick = (d) => utils.qsa('div.section-box', d).at(-1)?.querySelectorAll('a') || [];\n\n    let anchors = pick(P(ctx.html));\n    if (!anchors.length) anchors = pick(P(await ctx.fetch(ctx.url)));\n    const chapters = [];\n    const seen = new Set();\n    for (const a of anchors) {\n      const title = utils.cleanText(a.textContent);\n      const url = utils.resolveUrl(a.getAttribute('href'), ctx.url);\n      if (!title || seen.has(url)) continue;\n      seen.add(url);\n      chapters.push({ title, url });\n    }\n    if (!chapters.length) {\n      throw new Error('23txxt: no chapters at ' + ctx.url + ' — open the site in a tab to pass Cloudflare, or enable Force Hybrid Mode');\n    }\n    return chapters;\n  },\n\n  // Chapters are split into <cid>.html, <cid>_2.html, ...; 下一页 stays on the\n  // same cid until the last part, then 下一章 points at the next chapter.\n  // #content is text + <br>: a \"第1章 标题 (第1/2页)\" header line, the body,\n  // and a 「（本章未完，请点击下一页继续阅读）」 line on every part but the last.\n  async extractChapter(ctx) {\n    const { utils } = ctx;\n    const P = (h) => new DOMParser().parseFromString(h || '', 'text/html');\n    const cid = (ctx.url.match(/\\/(\\d+)(?:_\\d+)?\\.html/) || [])[1];\n    const sameChapter = new RegExp(`/${cid}_\\\\d+\\\\.html$`);\n    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n    let url = ctx.url;\n    let doc = P(ctx.html);\n    if (!doc.querySelector('#content')) doc = P(await ctx.fetch(url));\n\n    const paras = [];\n    for (let part = 1; part <= 20; part++) {\n      const el = doc.querySelector('#content');\n      if (!el) throw new Error('23txxt: chapter part failed to load (Cloudflare?): ' + url);\n      const lines = [''];\n      for (const n of el.childNodes) {\n        if (n.nodeName === 'BR') lines.push('');\n        else if (n.nodeName !== 'SCRIPT') lines[lines.length - 1] += n.textContent;\n      }\n      const head = (doc.title.split('_')[0] || '').trim();\n      let first = true;\n      for (const line of lines) {\n        const text = utils.cleanText(line);\n        if (!text) continue;\n        const isHeader = first && (/\\(第\\d+\\/\\d+页\\)$/.test(text) || (head && text.startsWith(head)));\n        first = false;\n        if (isHeader || /^（?本章未完/.test(text)) continue;\n        paras.push(`<p>${esc(text)}</p>`);\n      }\n      const next = utils.qsa('a', doc).find((a) => a.textContent.trim() === '下一页')?.getAttribute('href') || '';\n      if (!cid || !sameChapter.test(next)) break;\n      url = utils.resolveUrl(next, url);\n      doc = P(await ctx.fetch(url));\n    }\n    if (!paras.length) throw new Error('23txxt: empty chapter at ' + ctx.url);\n    return paras.join('\\n');\n  },\n})",
+  "config": {
+    "rate_limit_ms": 1000
+  },
+  "version": "1.0.0",
+  "author": "WebBound",
+  "language": "zh",
+  "description": "23txxt.com — 二三书库, Chinese web novels (Cloudflare-fronted). Book page /bqg/<id>/ holds the full ToC; chapters split into <cid>_N.html parts are joined. Pass Cloudflare in a tab first; enable Force Hybrid Mode if fetches get challenged."
+}

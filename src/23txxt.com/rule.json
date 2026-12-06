@@ -1,0 +1,33 @@
+{
+  "domain": "23txxt.com",
+  "url_pattern": "[/.]23txxt\\.com/bqg/\\d+/?(?:[?#]|$)",
+  "parser_type": "scriptable",
+  "selectors": {
+    "title": "meta[property='og:novel:book_name']@content",
+    "author": "meta[property='og:novel:author']@content",
+    "cover": "meta[property='og:image']@content",
+    "desc": ".desc.xs-hidden",
+    "status": "meta[property='og:novel:status']@content",
+    "genres": "meta[property='og:novel:category']@content",
+    "toc": {
+      "item": "div.section-box:last-of-type a"
+    },
+    "chapter": {
+      "content": "#content",
+      "remove": ["script"]
+    }
+  },
+  "config": {
+    "rate_limit_ms": 1000
+  },
+  "version": "1.0.0",
+  "author": "WebBound",
+  "language": "zh",
+  "description": "23txxt.com — 二三书库, Chinese web novels (Cloudflare-fronted). Book page /bqg/<id>/ holds the full ToC; chapters split into <cid>_N.html parts are joined. Pass Cloudflare in a tab first; enable Force Hybrid Mode if fetches get challenged.",
+  "marketplace": {
+    "name": "二三书库",
+    "icon": "📗",
+    "featured": false,
+    "description": "二三书库 (23txxt.com) — Chinese web novels. Full ToC + complete multi-page chapters."
+  }
+}

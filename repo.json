@@ -1,9 +1,21 @@
 {
   "repo_meta": {
     "name": "WebBound Official Rules",
-    "version": "1.11.0"
+    "version": "1.12.0"
   },
   "sources": [
+    {
+      "id": "23txxt.com",
+      "name": "二三书库",
+      "domain": "23txxt.com",
+      "rule_url": "./rules/23txxt.com.json",
+      "version": "1.0.0",
+      "author": "WebBound",
+      "description": "二三书库 (23txxt.com) — Chinese web novels. Full ToC + complete multi-page chapters.",
+      "icon": "📗",
+      "language": "zh",
+      "featured": false
+    },
     {
       "id": "52shuku.net",
       "name": "52书库",
