@@ -40,9 +40,10 @@ let threw = false;
 try { genericParser({ domain: 'a.com', selectors: { toc: { item: 'a', next_page: '.next' }, chapter: { content: 'p' } } }); } catch { threw = true; }
 A(threw, 'paginated generic ToC → throw');
 
-// Search ranking: edit distance to the query, ties in site order.
+// Search ranking: titles containing the query, then edit distance, ties in site order.
 const titles = (q, list) => rankHits(list.map((title) => ({ title })), q).map((h) => h.title).join();
 A(titles('诡秘之主', ['詭異國度', '詭秘之主之時天使', '詭秘之主', '诡秘']) === '詭秘之主,诡秘,詭異國度,詭秘之主之時天使', 'closest title first');
 A(titles('1984', ['生于1984', '轮回1984', '1984']) === '1984,生于1984,轮回1984', 'exact first, ties keep order');
+A(titles('重生', ['神祇', '重生特烦恼', '重生']) === '重生,重生特烦恼,神祇', 'containing the query beats a short unrelated title');
 
 console.log('OK: grab parses --idx and chapter text, reads generic rules, ranks search hits');
