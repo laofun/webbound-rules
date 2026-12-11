@@ -60,6 +60,7 @@ The full rule schema, annotated:
   "url_pattern": "example\\.com/novel/", // optional — regex on full URL
   "parser_type": "generic",             // "generic" | "scriptable" | "dataset" (see §11)
   "script": "...",                      // required IFF parser_type === "scriptable"
+  "search_script": "...",               // optional, any parser_type — book search (see §12)
 
   "selectors": {
     // --- metadata (flat strings, generic path) ---
@@ -597,6 +598,44 @@ same ctx (`createDatasetContext`, `runTask`) and the engine's result checks
 `run(samples.task)`. Sites behind Cloudflare cannot be fetched from Node: save
 fixtures from a browser tab that passed the challenge and say so in
 `fixtures/README.md` (example: `src/youshu.me-dataset/`).
+
+## 12. Search (`search.js`, experimental)
+
+A rule may also find books by name. Put an optional `src/<domain>/search.js` next to
+`rule.json`; `npm run build` checks that it defines `search` and inlines it as the
+rule's `search_script` field. It works for every `parser_type`, so a generic rule
+gets search without becoming scriptable.
+
+```js
+({
+  search: async ({ query, fetch, utils }) => {
+    const url = 'https://www.example.com/search?q=' + encodeURIComponent(query);
+    const doc = new DOMParser().parseFromString(await fetch(url), 'text/html');
+    const list = doc.querySelector('#results');
+    if (!list) throw new Error('example.com: no result list at ' + url);
+    return Array.from(list.querySelectorAll('.book'), (b) => ({
+      title: utils.text('a', b),
+      author: utils.text('.author', b),
+      url: utils.resolveUrl(utils.attr('a', 'href', b), url),
+    }));
+  },
+})
+```
+
+- `ctx` is the §6 scriptable ctx with `html: ''`, `url: ''`, plus `query` (string).
+  `ctx.fetch(url, init)` passes `init` through, so a POST form works.
+- Return `[{ title, author, url }]`. `url` is the book page the rule's `url_pattern`
+  matches, so it can be crawled as is. No hit → `[]`. A page that is neither a
+  result list nor a book page (error, bot wall, layout change) → **throw**.
+- Hard-code the site's search URL; `ctx.url` is empty. Encode the query the way the
+  site expects (piaotia.com wants GBK: see its `search.js`). Read the first result
+  page only, unless the site needs more to be useful.
+- Today only `scripts/grab.mjs --search '<query>' --site <domain>` runs it (Node).
+  The extension stores the field but has no search UI; when it does, the 30s
+  sandbox budget (§6) will apply, which zhswx.com (10-50s per search) exceeds.
+- Test it offline in `src/<domain>/search.test.mjs` with `searchRule(rule, query,
+  fetch)` from `scripts/grab.mjs` (it checks every hit against `url_pattern`), over
+  saved result pages: a list, no hit, a wrong page that throws.
 
 ## See also
 - [`WRITE_A_RULE_WITH_AI.md`](WRITE_A_RULE_WITH_AI.md) — generate a rule from a

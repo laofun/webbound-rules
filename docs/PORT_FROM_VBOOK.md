@@ -1,8 +1,9 @@
 # Port a vbook extension to a WebBound rule
 
 A vbook extension (`plugin.json` + `src/*.js`) is a reader app plugin: it browses,
-searches, and reads. A WebBound rule only **crawls one book into an EPUB**, so most
-of a vbook plugin is dropped and three scripts map onto the rule.
+searches, and reads. A WebBound rule mainly **crawls one book into an EPUB**, so most
+of a vbook plugin is dropped: three scripts map onto the rule, plus `search.js`
+optionally.
 
 Worked examples: `vldyt/extensions/ikanshu5` → [`src/ikanshu5.net/`](../src/ikanshu5.net)
 (HTML scraping), `vldyt/extensions/truyendich-ai` →
@@ -18,7 +19,8 @@ Worked examples: `vldyt/extensions/ikanshu5` → [`src/ikanshu5.net/`](../src/ik
 | `detail.js` | `extractMetadata` | Return `{ title, author, cover, description, status, genres }`. |
 | `toc.js` | `extractToC` | Return `[{ title, url }]`, absolute URLs, in reading order. |
 | `chap.js` | `extractChapter` | Return an HTML string. |
-| `home.js`, `genre.js`, `gen.js`, `search.js` | — | No browsing/search in WebBound. Drop them. |
+| `search.js` | `search.js` → `search({ query, fetch, utils })` | Optional, experimental ([RULE_SYSTEM §12](RULE_SYSTEM.md#12-search-searchjs-experimental)). Return `[{ title, author, url }]`, page 1 only; `url` = the book page `url_pattern` matches. |
+| `home.js`, `genre.js`, `gen.js` | — | No browsing in WebBound. Drop them. |
 | `config.js` `BASE_URL` | `ctx.utils.resolveUrl(path, ctx.url)` | Derive the origin from `ctx.url`; don't hard-code `http://www.…`. |
 
 Start with a **generic** rule if the ToC is one page (or follows a single

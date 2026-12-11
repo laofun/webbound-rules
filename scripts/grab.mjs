@@ -1,6 +1,9 @@
 // Download a book's ToC and chapters with a BUILT scriptable rule, from node.
 //   node scripts/grab.mjs <book_url> --out DIR [--toc-only] [--idx 1,5,10-20] [--curl]
 //   npm run grab -- https://xsw.tw/book/1758250/ --out /tmp/x --idx 149-151
+// Search a site whose rule has a search_script (any parser_type):
+//   node scripts/grab.mjs --search '<query>' --site xsw.tw [--curl]
+// prints one hit per line, `title<TAB>author<TAB>book_url` (the count goes to stderr).
 // Rule = rules/<host>.json (leading www./m. stripped). Writes DIR/toc.json
 // ([{i, title, url}], i 1-based) and DIR/NNNN.txt (one paragraph per line).
 // Resumable: existing NNNN.txt are skipped; a failed chapter is logged and the
@@ -37,13 +40,34 @@ export function htmlToText(html) {
   return document.body.textContent.split('\n').map(l => l.trim()).filter(Boolean).join('\n');
 }
 
-function loadRule(url) {
-  const host = new URL(url).hostname.replace(/^(www|m)\./, '');
+function readRule(host) {
+  host = host.replace(/^(www|m)\./, '');
   const file = path.join(root, 'rules', host + '.json');
   if (!existsSync(file)) throw new Error(`no rules/${host}.json — run npm run build`);
-  const rule = JSON.parse(readFileSync(file, 'utf8'));
-  if (rule.parser_type !== 'scriptable') throw new Error(`${host}: only scriptable rules are supported (got ${rule.parser_type})`);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function loadRule(url) {
+  const rule = readRule(new URL(url).hostname);
+  if (rule.parser_type !== 'scriptable') throw new Error(`${rule.domain}: only scriptable rules are supported (got ${rule.parser_type})`);
   return rule;
+}
+
+// Run a rule's search_script: ctx = the scriptable ctx (html '') + query. Every hit
+// needs a title and an absolute url the rule's url_pattern matches.
+export async function searchRule(rule, query, fetch) {
+  if (!rule.search_script) throw new Error(`${rule.domain}: rule has no search_script`);
+  const { search } = new Function('return ' + rule.search_script)();
+  const ctx = createScriptableContext({ html: '', url: '', config: rule.config, fetch });
+  ctx.query = query;
+  const hits = await search(ctx);
+  if (!Array.isArray(hits)) throw new Error(`${rule.domain}: search must return an array`);
+  const re = rule.url_pattern ? new RegExp(rule.url_pattern) : null;
+  for (const h of hits) {
+    if (!h?.title || !/^https?:\/\//.test(h.url || '') || (re && !re.test(h.url)))
+      throw new Error(`${rule.domain}: bad search hit ${JSON.stringify(h)}`);
+  }
+  return hits;
 }
 
 // Raw request → { status, type, buf: ArrayBuffer }.
@@ -73,6 +97,19 @@ const makeFetch = (rateMs, referer, get) => async (url, init = {}) => {
 async function main() {
   const args = process.argv.slice(2);
   const opt = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
+  const get = args.includes('--curl') ? viaCurl : viaFetch;
+  if (args.includes('--search')) {
+    const query = opt('--search'), site = opt('--site');
+    if (!query || !site) {
+      console.error("usage: node scripts/grab.mjs --search '<query>' --site <domain> [--curl]");
+      process.exit(2);
+    }
+    const rule = readRule(site);
+    const hits = await searchRule(rule, query, makeFetch(rule.config?.rate_limit_ms ?? 1000, `https://www.${rule.domain}/`, get));
+    for (const h of hits) console.log([h.title, h.author || '', h.url].join('\t'));
+    console.error(`${hits.length} results for ${query} on ${rule.domain}`);
+    return;
+  }
   const bookUrl = args[0], out = opt('--out');
   if (!bookUrl || bookUrl.startsWith('--') || !out) {
     console.error('usage: node scripts/grab.mjs <book_url> --out DIR [--toc-only] [--idx 1,5,10-20] [--curl]');
@@ -81,7 +118,6 @@ async function main() {
   const rule = loadRule(bookUrl);
   const parser = new Function('return ' + rule.script)();
   const rate = rule.config?.rate_limit_ms ?? 1000;
-  const get = args.includes('--curl') ? viaCurl : viaFetch;
   mkdirSync(out, { recursive: true });
 
   const tocFetch = makeFetch(rate, bookUrl, get);

@@ -10,14 +10,15 @@ const defaultSrcDir = path.join(root, 'src');
 const rulesDir = path.join(root, 'rules');
 
 // canonical published-rule key order: domain, url_pattern?, parser_type,
-// dataset?, selectors?, script?, config, version, author, language, description
-function buildRule(meta, script) {
+// dataset?, selectors?, script?, search_script?, config, version, author, language, description
+function buildRule(meta, script, searchScript) {
   const rule = { domain: meta.domain };
   if (meta.url_pattern !== undefined) rule.url_pattern = meta.url_pattern;
   rule.parser_type = meta.parser_type;
   if (meta.dataset !== undefined) rule.dataset = meta.dataset;
   if (meta.selectors !== undefined) rule.selectors = meta.selectors;
   if (script !== null) rule.script = script;
+  if (searchScript !== null) rule.search_script = searchScript;
   rule.config = meta.config;
   rule.version = meta.version;
   rule.author = meta.author;
@@ -102,7 +103,16 @@ export function generate(srcDir = defaultSrcDir) {
       throw new Error(`${folder}: parser_type "${meta.parser_type}" must NOT have a parser.js`);
     }
 
-    ruleFiles.set(meta.domain, JSON.stringify(buildRule(meta, script), null, 2) + '\n');
+    // Optional search.js (any parser_type): ({ search: async (ctx) => [{ title, author, url }] }).
+    let searchScript = null;
+    const searchPath = path.join(srcDir, folder, 'search.js');
+    if (existsSync(searchPath)) {
+      searchScript = readFileSync(searchPath, 'utf8').trim();
+      if (typeof evalScript(folder, 'search.js', searchScript).search !== 'function')
+        throw new Error(`${folder}/search.js: must define a search function`);
+    }
+
+    ruleFiles.set(meta.domain, JSON.stringify(buildRule(meta, script, searchScript), null, 2) + '\n');
     sources.push(buildSource(meta));
   }
 

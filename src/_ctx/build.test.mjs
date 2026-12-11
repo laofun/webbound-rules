@@ -94,4 +94,17 @@ rejects(() => generate(makeSrc('a.com', base('generic'), null, dsScript)), /must
   A(s.description === 'd', 'fallback: description should default to meta.description — ' + s.description);
 }
 
-console.log('OK: build generate() — outputs canonical, validation rejects bad configs (incl. dataset rules), marketplace fallbacks default');
+// --- optional search.js: any parser_type, inlined as search_script after script ---
+{
+  const dir = makeSrc('a.com', base('generic'), null);
+  writeFileSync(path.join(dir, 'a.com', 'search.js'), '({ async search(ctx) { return []; } })');
+  const out = JSON.parse(generate(dir).ruleFiles.get('a.com'));
+  A(JSON.stringify(Object.keys(out)) === JSON.stringify(
+    ['domain','parser_type','selectors','search_script','config','version','author','language','description']),
+    'search: wrong key order — ' + Object.keys(out));
+  A(out.search_script === '({ async search(ctx) { return []; } })', 'search: search_script must be the search.js text');
+  writeFileSync(path.join(dir, 'a.com', 'search.js'), '({})');
+  rejects(() => generate(dir), /must define a search function/, 'search.js without search');
+}
+
+console.log('OK: build generate() — outputs canonical, validation rejects bad configs (incl. dataset rules), marketplace fallbacks default, optional search.js');

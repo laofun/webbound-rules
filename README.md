@@ -21,6 +21,7 @@ webbound-rules/
 │       ├── rule.json         #   rule fields + a `marketplace` block
 │       ├── parser.js         #   scriptable only: the ({ extractToC, extractChapter, ... }) object
 │       ├── dataset.js        #   dataset only: the ({ seed, run }) object
+│       ├── search.js         #   optional, any type: the ({ search }) object (docs/RULE_SYSTEM.md §12)
 │       ├── samples.json      #   { book_url, chapter_url } for `npm run test:live`
 │       ├── fixtures/         #   saved HTML/JSON responses for offline tests
 │       └── *.test.mjs        #   offline assertions against the fixtures

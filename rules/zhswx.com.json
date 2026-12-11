@@ -25,11 +25,12 @@
       ]
     }
   },
+  "search_script": "({\n  // Keyword search is the listing page /list/<word>.html (also used for genres),\n  // page 1 only. Slow: 10-50s per search.\n  search: async ({ query, fetch, utils }) => {\n    const q = String(query || '').trim();\n    if (!q) return [];\n    const url = 'https://www.zhswx.com/list/' + encodeURIComponent(q) + '.html';\n    const doc = new DOMParser().parseFromString(await fetch(url), 'text/html');\n    const table = doc.querySelector('#newest table.updating');\n    if (!table) throw new Error('zhswx.com: no result list at ' + url);\n    // No hit: the table holds only 对不起,没有找到文章.\n    return Array.from(table.querySelectorAll('tr.odd, tr.even'), (tr) => ({\n      title: utils.text('td.td2 a', tr),\n      author: utils.text('td.td4', tr),\n      url: utils.resolveUrl(utils.attr('td.td2 a', 'href', tr), url),\n    }));\n  },\n})",
   "config": {
     "pagination_mode": "single_page_ajax",
     "rate_limit_ms": 1000
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "WebBound",
   "language": "zh",
   "description": "zhswx.com — 宙斯小说网, Chinese web novels (www = simplified, tw.zhswx.com = traditional). Book page /book/<id>.html links 阅读目录 to the single-page ToC /chapter/<id>.html; one page per chapter."
