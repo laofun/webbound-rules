@@ -94,6 +94,8 @@ export function genericParser(rule) {
 
 // Closest title first: edit distance to the query, ties in site order. Sites keep
 // their own order (xsw.tw lists 詭秘之主 at row 90 of 91 for 诡秘之主).
+// ponytail: a short unrelated title beats a long one that contains the query
+// (詭異國度 above 詭秘之主之時天使); rank "contains the query" first if that bites.
 export function rankHits(hits, query) {
   const dist = (a, b) => {
     a = [...a]; b = [...b];
