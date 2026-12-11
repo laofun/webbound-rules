@@ -628,17 +628,21 @@ gets search without becoming scriptable.
   matches, so it can be crawled as is. No hit → `[]`. A page that is neither a
   result list nor a book page (error, bot wall, layout change) → **throw**.
 - Hard-code the site's search URL; `ctx.url` is empty. Encode the query the way the
-  site expects (piaotia.com wants GBK: see its `search.js`). Read the first result
-  page only, unless the site needs more to be useful.
+  site expects (piaotia.com wants GBK: see its `search.js`). Return hits in the
+  site's order. If the results are paginated, read the later pages in parallel, up
+  to page 5, and throw if one fails (zhswx.com). Check that the paging works:
+  piaotia.com ignores `&page=N` and always serves page 1.
 - Check what a one-hit query returns: piaotia.com redirects straight to the book
   page, and `ctx.fetch` gives no final URL, so its `search.js` rebuilds the URL from
   that page (xsw.tw, same engine, still returns a one-row list).
 - Today only `scripts/grab.mjs --search '<query>' --site <domain>` runs it (Node).
+  It prints the closest titles first (edit distance to the query), and the url it
+  prints goes straight into `grab.mjs <url> --out DIR`, for generic and scriptable rules.
   The extension stores the field but has no search UI; when it does, the 30s
-  sandbox budget (§6) will apply, which zhswx.com (10-50s per search) exceeds.
+  sandbox budget (§6) will apply, which zhswx.com (10-50s per page) exceeds.
 - Test it offline in `src/<domain>/search.test.mjs` with `searchRule(rule, query,
   fetch)` from `scripts/grab.mjs` (it checks every hit against `url_pattern`), over
-  saved result pages: a list, no hit, a wrong page that throws.
+  saved result pages: a list, no hit, a wrong page that throws, later pages.
 
 ## See also
 - [`WRITE_A_RULE_WITH_AI.md`](WRITE_A_RULE_WITH_AI.md) — generate a rule from a

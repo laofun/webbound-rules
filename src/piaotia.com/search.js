@@ -1,5 +1,6 @@
 ({
-  // Book-name search, page 1 only (30 rows). The site wants the query in GBK.
+  // Book-name search, page 1 only (30 rows): the site ignores &page=N and always
+  // serves page 1 (GET or POST, with or without its cookie). It wants the query in GBK.
   // A single hit 302s (to http://) straight to that book's /bookinfo/ page;
   // ctx.fetch returns no final URL, so the URL is rebuilt from the page's
   // 查看全部章节 link /html/<a>/<b>/index.html (its other /bookinfo/ links are other books).

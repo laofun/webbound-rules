@@ -19,7 +19,7 @@ Worked examples: `vldyt/extensions/ikanshu5` → [`src/ikanshu5.net/`](../src/ik
 | `detail.js` | `extractMetadata` | Return `{ title, author, cover, description, status, genres }`. |
 | `toc.js` | `extractToC` | Return `[{ title, url }]`, absolute URLs, in reading order. |
 | `chap.js` | `extractChapter` | Return an HTML string. |
-| `search.js` | `search.js` → `search({ query, fetch, utils })` | Optional, experimental ([RULE_SYSTEM §12](RULE_SYSTEM.md#12-search-searchjs-experimental)). Return `[{ title, author, url }]`, page 1 only; `url` = the book page `url_pattern` matches. |
+| `search.js` | `search.js` → `search({ query, fetch, utils })` | Optional, experimental ([RULE_SYSTEM §12](RULE_SYSTEM.md#12-search-searchjs-experimental)). Return `[{ title, author, url }]`, at most 5 result pages; `url` = the book page `url_pattern` matches. |
 | `home.js`, `genre.js`, `gen.js` | — | No browsing in WebBound. Drop them. |
 | `config.js` `BASE_URL` | `ctx.utils.resolveUrl(path, ctx.url)` | Derive the origin from `ctx.url`; don't hard-code `http://www.…`. |
 

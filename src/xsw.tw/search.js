@@ -1,6 +1,6 @@
 ({
-  // Keyword search (title or author), one page with every hit. GET works like the
-  // site's POST form; a simplified query finds the traditional titles too.
+  // Keyword search (title or author): one page, no pager, at most 100 hits. GET
+  // works like the site's POST form; a simplified query finds the traditional titles too.
   search: async ({ query, fetch, utils }) => {
     const q = String(query || '').trim();
     if (!q) return [];

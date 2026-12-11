@@ -1,9 +1,10 @@
-// Download a book's ToC and chapters with a BUILT scriptable rule, from node.
+// Download a book's ToC and chapters with a BUILT scriptable or generic rule, from node.
 //   node scripts/grab.mjs <book_url> --out DIR [--toc-only] [--idx 1,5,10-20] [--curl]
 //   npm run grab -- https://xsw.tw/book/1758250/ --out /tmp/x --idx 149-151
 // Search a site whose rule has a search_script (any parser_type):
 //   node scripts/grab.mjs --search '<query>' --site xsw.tw [--curl]
-// prints one hit per line, `title<TAB>author<TAB>book_url` (the count goes to stderr).
+// prints one hit per line, closest title first, `title<TAB>author<TAB>book_url`
+// (the count goes to stderr).
 // Rule = rules/<host>.json (leading www./m. stripped). Writes DIR/toc.json
 // ([{i, title, url}], i 1-based) and DIR/NNNN.txt (one paragraph per line).
 // Resumable: existing NNNN.txt are skipped; a failed chapter is logged and the
@@ -49,8 +50,62 @@ function readRule(host) {
 
 function loadRule(url) {
   const rule = readRule(new URL(url).hostname);
-  if (rule.parser_type !== 'scriptable') throw new Error(`${rule.domain}: only scriptable rules are supported (got ${rule.parser_type})`);
+  if (rule.parser_type !== 'scriptable' && rule.parser_type !== 'generic')
+    throw new Error(`${rule.domain}: only scriptable and generic rules are supported (got ${rule.parser_type})`);
   return rule;
+}
+
+// A generic rule as the extension's GenericParser reads it, in the scriptable shape:
+// toc_url (falls back to the page itself, like the engine) → every toc.item <a> with
+// text and href; the first chapter.content match minus chapter.remove and what the
+// engine's sanitizer drops. Paginated generic ToCs are not ported (no rule uses one).
+export function genericParser(rule) {
+  const { toc, chapter } = rule.selectors;
+  if (toc.total_page || toc.next_page || toc.page_url_pattern)
+    throw new Error(`${rule.domain}: grab does not follow a paginated generic ToC`);
+  return {
+    extractToC: async ({ html, url, fetch }) => {
+      let doc = parseHTML(html).document;
+      const href = toc.toc_url && doc.querySelector(toc.toc_url)?.getAttribute('href');
+      if (href) {
+        url = new URL(href, url).toString();
+        doc = parseHTML(await fetch(url)).document;
+      }
+      const out = [];
+      for (const a of doc.querySelectorAll(toc.item)) {
+        const title = a.textContent.trim(), link = a.getAttribute('href');
+        if (title && link) out.push({ title, url: new URL(link, url).toString() });
+      }
+      if (!out.length) throw new Error(`${rule.domain}: toc.item matched no links at ${url}`);
+      return out;
+    },
+    extractChapter: async ({ html, url }) => {
+      const doc = parseHTML(html).document;
+      // linkedom keeps a <body>-less page (piaotia.com) under <head>; cheerio infers a body.
+      const el = doc.querySelector(chapter.content) || (chapter.content === 'body' ? doc.documentElement : null);
+      if (!el) throw new Error(`${rule.domain}: chapter.content matched nothing at ${url}`);
+      for (const sel of [...(chapter.remove || []), 'script', 'style', 'iframe', 'title', 'meta', 'link'])
+        el.querySelectorAll(sel).forEach((n) => n.remove());
+      if (!el.textContent.trim()) throw new Error(`${rule.domain}: empty chapter at ${url}`);
+      return el.innerHTML;
+    },
+  };
+}
+
+// Closest title first: edit distance to the query, ties in site order. Sites keep
+// their own order (xsw.tw lists 詭秘之主 at row 90 of 91 for 诡秘之主).
+export function rankHits(hits, query) {
+  const dist = (a, b) => {
+    a = [...a]; b = [...b];
+    let prev = b.map((_, j) => j + 1); prev.unshift(0);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  };
+  return hits.map((h) => [dist(h.title, query), h]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 }
 
 // Run a rule's search_script: ctx = the scriptable ctx (html '') + query. Every hit
@@ -106,7 +161,7 @@ async function main() {
     }
     const rule = readRule(site);
     const hits = await searchRule(rule, query, makeFetch(rule.config?.rate_limit_ms ?? 1000, `https://www.${rule.domain}/`, get));
-    for (const h of hits) console.log([h.title, h.author || '', h.url].join('\t'));
+    for (const h of rankHits(hits, query)) console.log([h.title, h.author || '', h.url].join('\t'));
     console.error(`${hits.length} results for ${query} on ${rule.domain}`);
     return;
   }
@@ -116,7 +171,7 @@ async function main() {
     process.exit(2);
   }
   const rule = loadRule(bookUrl);
-  const parser = new Function('return ' + rule.script)();
+  const parser = rule.parser_type === 'generic' ? genericParser(rule) : new Function('return ' + rule.script)();
   const rate = rule.config?.rate_limit_ms ?? 1000;
   mkdirSync(out, { recursive: true });
 
