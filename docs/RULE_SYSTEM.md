@@ -630,6 +630,9 @@ gets search without becoming scriptable.
 - Hard-code the site's search URL; `ctx.url` is empty. Encode the query the way the
   site expects (piaotia.com wants GBK: see its `search.js`). Read the first result
   page only, unless the site needs more to be useful.
+- Check what a one-hit query returns: piaotia.com redirects straight to the book
+  page, and `ctx.fetch` gives no final URL, so its `search.js` rebuilds the URL from
+  that page (xsw.tw, same engine, still returns a one-row list).
 - Today only `scripts/grab.mjs --search '<query>' --site <domain>` runs it (Node).
   The extension stores the field but has no search UI; when it does, the 30s
   sandbox budget (§6) will apply, which zhswx.com (10-50s per search) exceeds.
