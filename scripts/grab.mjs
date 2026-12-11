@@ -125,10 +125,17 @@ export async function searchRule(rule, query, fetch) {
   return hits;
 }
 
-// Raw request → { status, type, buf: ArrayBuffer }.
+// Raw request → { status, type, buf: ArrayBuffer }. A network error (no response)
+// is tried 3 times: zhswx.com drops about half the TLS connects from some networks.
 async function viaFetch(url, init) {
-  const res = await fetch(url, init);
-  return { status: res.status, type: res.headers.get('content-type'), buf: await res.arrayBuffer(), wall: res.headers.get('cf-mitigated') };
+  for (let n = 1; ; n++) {
+    try {
+      const res = await fetch(url, init);
+      return { status: res.status, type: res.headers.get('content-type'), buf: await res.arrayBuffer(), wall: res.headers.get('cf-mitigated') };
+    } catch (e) {
+      if (n === 3) throw e;
+    }
+  }
 }
 
 async function viaCurl(url, { method = 'GET', headers = {}, body } = {}) {
