@@ -37,7 +37,7 @@
     "pagination_mode": "single_page_ajax",
     "rate_limit_ms": 1000
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "WebBound",
   "language": "zh",
   "description": "piaotia.com — Chinese web novels (飘天文学).",
